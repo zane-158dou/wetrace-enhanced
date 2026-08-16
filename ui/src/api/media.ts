@@ -83,6 +83,34 @@ export const mediaApi = {
   exportVoices: (params: { talker: string; name?: string; ids: string[] }) => {
     return request.post<Blob>('/api/v1/export/voices', params, { responseType: 'blob' })
   },
+
+  startCompleteExport: (params: { talker: string; name?: string; timeRange?: string }) => {
+    return request.post<VoiceCompleteExportJob>('/api/v1/export/complete/start', params)
+  },
+
+  getCompleteExport: (id: string) => {
+    return request.get<VoiceCompleteExportJob>(`/api/v1/export/complete/${encodeURIComponent(id)}`)
+  },
+
+  getCompleteExportDownloadUrl: (id: string): string => {
+    const baseURL = getApiBaseUrl()
+    return `${baseURL}/api/v1/export/complete/${encodeURIComponent(id)}/download`
+  },
+}
+
+export interface VoiceCompleteExportJob {
+  id: string
+  status: 'running' | 'completed' | 'failed'
+  phase: 'preparing' | 'transcribing' | 'exporting' | 'completed' | 'failed'
+  progress: number
+  totalVoices: number
+  current: number
+  existingText: number
+  transcribed: number
+  failed: number
+  message: string
+  downloadUrl?: string
+  error?: string
 }
 
 export interface ImageListItem {

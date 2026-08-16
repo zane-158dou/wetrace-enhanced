@@ -1,5 +1,6 @@
 import { useState, useMemo } from "react"
 import { useQuery } from "@tanstack/react-query"
+import { useNavigate } from "react-router-dom"
 import { contactApi } from "@/api"
 import type { Contact, Session } from "@/types"
 import { ContactType } from "@/types"
@@ -14,8 +15,10 @@ import {
   Download,
 } from "lucide-react"
 import { useSessions } from "@/hooks/useSession"
+import { toast } from "sonner"
 
 type ContactFilter = "all" | "friend" | "chatroom"
+type SourceFilter = "active" | "all"
 
 function ExportDropdown({
   onExport,
@@ -50,23 +53,80 @@ export default function ContactsView() {
   const [searchKeyword, setSearchKeyword] = useState("")
   const [showExportMenu, setShowExportMenu] = useState(false)
   const [contactFilter, setContactFilter] = useState<ContactFilter>("all")
+  const [sourceFilter, setSourceFilter] = useState<SourceFilter>("active")
 
   const { data: contacts, isLoading } = useQuery({
-    queryKey: ["contacts-list", searchKeyword],
-    queryFn: () =>
-      contactApi.getContacts(
-        searchKeyword ? { keyword: searchKeyword } : undefined
-      ),
+    queryKey: ["contacts-list"],
+    queryFn: () => contactApi.getContacts({ limit: 10000, offset: 0 }),
   })
 
   const { data: sessions = [] } = useSessions()
+  const sessionTalkers = useMemo(() => new Set(sessions.map((session) => session.talker)), [sessions])
+  const addressBookTalkers = useMemo(() => new Set((contacts || []).map((contact) => contact.wxid)), [contacts])
+
+  const mergedContacts = useMemo(() => {
+    const contactMap = new Map<string, Contact>()
+    for (const contact of contacts || []) {
+      contactMap.set(contact.wxid, contact)
+    }
+
+    for (const session of sessions) {
+      if (!session.talker || contactMap.has(session.talker)) continue
+      const name = session.name || session.talkerName || session.remark || session.talker
+      contactMap.set(session.talker, {
+        wxid: session.talker,
+        nickname: name,
+        remark: session.remark || "",
+        alias: "",
+        avatar: session.avatar || "",
+        type: session.isChatRoom || session.talker.endsWith("@chatroom")
+          ? ContactType.Chatroom
+          : ContactType.Friend,
+        isStarred: false,
+        isPinned: session.isPinned,
+        isMinimized: session.isMinimized,
+        smallHeadImgUrl: session.smallHeadURL || "",
+        bigHeadImgUrl: "",
+        headImgMd5: "",
+        lastContactTime: session.lastMessage?.createTime,
+      })
+    }
+
+    const query = searchKeyword.trim().toLowerCase()
+    const list = [...contactMap.values()]
+    if (!query) return list
+    return list.filter((contact) =>
+      [
+        contact.remark,
+        contact.nickname,
+        contact.alias,
+        contact.wxid,
+        contact.smallHeadImgUrl,
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase()
+        .includes(query)
+    )
+  }, [contacts, sessions, searchKeyword])
+
+  const sourceFilteredContacts = useMemo(() => {
+    if (sourceFilter === "all") {
+      return mergedContacts.filter((contact) => (
+        addressBookTalkers.has(contact.wxid) && contact.isFriend !== false
+      ))
+    }
+    return mergedContacts.filter((contact) => (
+      sessionTalkers.has(contact.wxid) && (contact.isFriend !== false || sessionTalkers.has(contact.wxid))
+    ))
+  }, [addressBookTalkers, mergedContacts, sessionTalkers, sourceFilter])
 
   const filteredContacts = useMemo(() => {
     if (!contacts) return undefined
-    if (contactFilter === "all") return contacts
-    if (contactFilter === "friend") return contacts.filter(c => c.type === ContactType.Friend)
-    return contacts.filter(c => c.type === ContactType.Chatroom)
-  }, [contacts, contactFilter])
+    if (contactFilter === "all") return sourceFilteredContacts
+    if (contactFilter === "friend") return sourceFilteredContacts.filter(c => c.type === ContactType.Friend)
+    return sourceFilteredContacts.filter(c => c.type === ContactType.Chatroom)
+  }, [contacts, sourceFilteredContacts, contactFilter])
 
   const handleSearch = () => {
     setSearchKeyword(keyword.trim())
@@ -120,13 +180,49 @@ export default function ContactsView() {
               placeholder="搜索昵称、备注、微信号..."
               className="pl-12 h-12 text-lg shadow-sm rounded-xl border-muted-foreground/20"
               value={keyword}
-              onChange={(e) => setKeyword(e.target.value)}
+              onChange={(e) => {
+                const value = e.target.value
+                setKeyword(value)
+                if (!value.trim()) setSearchKeyword("")
+              }}
               onKeyDown={handleKeyDown}
             />
           </div>
           <Button onClick={handleSearch} className="h-12 px-6 rounded-xl">
             搜索
           </Button>
+        </div>
+
+        {searchKeyword && (
+          <div className="flex items-center gap-2 text-xs text-muted-foreground mb-3">
+            <span>当前搜索：{searchKeyword}</span>
+            <button
+              className="text-primary hover:underline"
+              onClick={() => {
+                setKeyword("")
+                setSearchKeyword("")
+              }}
+            >
+              清空
+            </button>
+          </div>
+        )}
+
+        <div className="flex gap-1 mb-4">
+          {([
+            { value: "active", label: "有聊天记录" },
+            { value: "all", label: "通讯录全部" },
+          ] as const).map((tab) => (
+            <Button
+              key={tab.value}
+              variant={sourceFilter === tab.value ? "default" : "outline"}
+              size="sm"
+              className="text-xs"
+              onClick={() => setSourceFilter(tab.value)}
+            >
+              {tab.label}
+            </Button>
+          ))}
         </div>
 
         {/* Filter tabs */}
@@ -144,13 +240,13 @@ export default function ContactsView() {
               onClick={() => setContactFilter(tab.value)}
             >
               {tab.label}
-              {contacts && (
+              {sourceFilteredContacts && (
                 <span className="ml-1 opacity-70">
                   ({tab.value === "all"
-                    ? contacts.length
+                    ? sourceFilteredContacts.length
                     : tab.value === "friend"
-                      ? contacts.filter(c => c.type === ContactType.Friend).length
-                      : contacts.filter(c => c.type === ContactType.Chatroom).length})
+                      ? sourceFilteredContacts.filter(c => c.type === ContactType.Friend).length
+                      : sourceFilteredContacts.filter(c => c.type === ContactType.Chatroom).length})
                 </span>
               )}
             </Button>
@@ -214,21 +310,49 @@ function ContactList({
 }
 
 function ContactCard({ contact, sessions }: { contact: Contact; sessions: Session[] }) {
+  const navigate = useNavigate()
   const displayName = contact.remark || contact.nickname || contact.wxid
   const firstChar = (contact.nickname || contact.remark || contact.wxid || "?").charAt(0)
+  const session = useMemo(() => sessions.find(s => s.talker === contact.wxid), [contact.wxid, sessions])
   const avatarUrl = useMemo(() => {
-    const session = sessions.find(s => s.talker === contact.wxid)
     return session?.avatar || ""
-  }, [contact.wxid, sessions])
+  }, [session])
+  const hasChat = Boolean(session)
   const typeConfig =
-    contact.type === "chatroom"
+    contact.isFriend === false
+      ? { label: "非好友", className: "bg-muted text-muted-foreground" }
+      : contact.type === "chatroom"
       ? { label: "群聊", className: "bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300" }
       : contact.type === "official"
         ? { label: "公众号", className: "bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-300" }
         : { label: "好友", className: "bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300" }
 
+  const jumpToChat = () => {
+    if (!hasChat) {
+      toast.info("这个联系人没有聊天记录，暂时不能跳转到聊天。")
+      return
+    }
+    navigate(`/chat?talker=${encodeURIComponent(contact.wxid)}`)
+  }
+
   return (
-    <Card className="overflow-hidden border-none shadow-sm bg-card hover:shadow-md hover:ring-1 hover:ring-primary/20 transition-all">
+    <Card
+      role="button"
+      tabIndex={0}
+      title={hasChat ? "点击跳转到聊天记录" : "这个联系人没有聊天记录"}
+      onClick={jumpToChat}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault()
+          jumpToChat()
+        }
+      }}
+      className={`overflow-hidden border-none shadow-sm bg-card transition-all ${
+        hasChat
+          ? "cursor-pointer hover:shadow-md hover:ring-1 hover:ring-primary/20"
+          : "cursor-not-allowed opacity-80"
+      }`}
+    >
       <div className="p-4 flex items-center gap-3">
         <Avatar className="w-10 h-10 flex-shrink-0">
               <AvatarImage src={avatarUrl} alt={displayName} />
@@ -255,9 +379,11 @@ function ContactCard({ contact, sessions }: { contact: Contact; sessions: Sessio
           </div>
         </div>
         <span className="text-[10px] text-muted-foreground font-mono flex-shrink-0">
-          {contact.wxid.length > 20
-            ? contact.wxid.slice(0, 20) + "..."
-            : contact.wxid}
+          {hasChat
+            ? "点击查看聊天"
+            : contact.wxid.length > 20
+              ? contact.wxid.slice(0, 20) + "..."
+              : contact.wxid}
         </span>
       </div>
     </Card>

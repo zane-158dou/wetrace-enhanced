@@ -432,7 +432,7 @@ func (m *Message) PlainTextContent() string {
 		if voiceText != "" {
 			return "[语音]" + voiceText
 		}
-		return "[语音]"
+		return "[语音] 未识别（原始语音已保留）"
 	case MessageTypeCard:
 		return "[名片]"
 	case MessageTypeVideo:

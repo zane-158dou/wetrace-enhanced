@@ -36,6 +36,7 @@ function transformContact(backendContact: BackendContact): Contact {
     alias: backendContact.alias || '',
     avatar,
     type,
+    isFriend: backendContact.isFriend,
     isStarred: false,
     isPinned: false,
     isMinimized: false,

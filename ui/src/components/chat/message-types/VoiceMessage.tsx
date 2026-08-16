@@ -5,7 +5,7 @@ import { Loader2, Type } from "lucide-react"
 
 /**
  * 从各种错误对象里提取对用户友好的短提示。
- * 特别处理：后端返回的底层 TCP 拒连信息（说明本地 SenseVoice 服务没启动）。
+ * 特别处理：后端返回的底层 TCP 拒连信息（说明旧版外部识别服务没启动）。
  */
 function extractErrorMessage(err: unknown): string {
   const anyErr = err as {
@@ -36,7 +36,7 @@ interface VoiceMessageProps {
   /**
    * 已有的语音转文字结果。可能来自：
    *  - 微信客户端 packed_info_data（textSource=wechat）
-   *  - wetrace 本地 SenseVoice 缓存（textSource=local）
+   *  - wetrace 本地离线识别缓存（textSource=local）
    * 若存在则组件挂载时直接展示，无需再点「转文字」按钮。
    */
   initialText?: string

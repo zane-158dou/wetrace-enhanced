@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="WeTrace 增强版：在 Windows 本地浏览、搜索并完整导出本人微信聊天记录，支持 Qwen3-ASR 离线语音转文字。">
+  <meta name="theme-color" content="#ffffff">
+  <title>WeTrace 增强版 - 本地微信聊天记录导出</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="site.css">
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="#top" aria-label="WeTrace 增强版首页">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <span>WeTrace 增强版</span>
+    </a>
+    <nav aria-label="主导航">
+      <a href="#features">功能</a>
+      <a href="#steps">使用方法</a>
+      <a href="#privacy">隐私</a>
+      <a class="nav-download" href="https://github.com/lastxuan4396/wetrace-enhanced/releases/latest/download/WeTrace-Enhanced-Windows-x64.zip">下载 Windows 版</a>
+    </nav>
+  </header>
+
+  <main id="top">
+    <section class="hero" aria-labelledby="hero-title">
+      <img src="assets/wetrace-local-settings.png" alt="WeTrace 增强版设置页面，显示 Qwen3-ASR 本地离线识别已就绪" width="1440" height="900">
+      <div class="hero-shade" aria-hidden="true"></div>
+      <div class="hero-content">
+        <p class="eyebrow">WINDOWS 本地工具</p>
+        <h1 id="hero-title">WeTrace 增强版</h1>
+        <p class="hero-copy">完整浏览、搜索和导出你自己的微信聊天记录。图片、视频和原始语音一起保留，语音可由 Qwen3-ASR 在本机自动转成文字。</p>
+        <div class="hero-actions">
+          <a class="button primary" href="https://github.com/lastxuan4396/wetrace-enhanced/releases/latest/download/WeTrace-Enhanced-Windows-x64.zip">下载 Windows 版</a>
+          <a class="button secondary" href="https://github.com/lastxuan4396/wetrace-enhanced">查看源码</a>
+        </div>
+        <p class="release-note">约 916 MB · 64 位 Windows · 免费且仅限非商业使用</p>
+      </div>
+    </section>
+
+    <section class="status-band" aria-label="核心保障">
+      <div><strong>本地处理</strong><span>聊天和语音不上传</span></div>
+      <div><strong>无需 API Key</strong><span>内置离线识别模型</span></div>
+      <div><strong>保留原始信息</strong><span>转写之外仍保存原语音</span></div>
+    </section>
+
+    <section class="section" id="features">
+      <div class="section-heading">
+        <p class="eyebrow">核心功能</p>
+        <h2>把聊天记录完整带走</h2>
+        <p>不是只导出文字，而是尽量保留一段对话原本包含的信息。</p>
+      </div>
+      <div class="feature-grid">
+        <article>
+          <span class="feature-index">01</span>
+          <h3>完整聊天归档</h3>
+          <p>导出可浏览的 HTML，同时保留图片、视频、原始语音与自动转写文本。</p>
+        </article>
+        <article>
+          <span class="feature-index">02</span>
+          <h3>Qwen3-ASR 离线转写</h3>
+          <p>内置 0.6B INT8 模型，支持中文、方言和中英混合，不依赖云端接口。</p>
+        </article>
+        <article>
+          <span class="feature-index">03</span>
+          <h3>浏览、搜索与分析</h3>
+          <p>按联系人、关键词和日期查找记录，并生成年度报告、词云等本地统计。</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="section steps-section" id="steps">
+      <div class="section-heading compact">
+        <p class="eyebrow">开始使用</p>
+        <h2>下载后四步完成配置</h2>
+      </div>
+      <ol class="steps">
+        <li><span>1</span><div><strong>下载并解压</strong><p>建议解压到英文路径，例如 D:\WeTrace，不要直接在 ZIP 内运行。</p></div></li>
+        <li><span>2</span><div><strong>登录电脑版微信</strong><p>工具只读取当前电脑上、你本人有权访问的微信数据。</p></div></li>
+        <li><span>3</span><div><strong>首次运行官方配置</strong><p>双击“首次配置-打开官方版.cmd”，按页面提示设置路径并同步数据。</p></div></li>
+        <li><span>4</span><div><strong>打开增强版</strong><p>以后双击“打开增强版.cmd”，浏览器会自动打开本地页面。</p></div></li>
+      </ol>
+    </section>
+
+    <section class="privacy-band" id="privacy">
+      <div>
+        <p class="eyebrow">隐私边界</p>
+        <h2>这个公开网页不会读取你的微信</h2>
+      </div>
+      <div class="privacy-copy">
+        <p>网页只提供软件介绍和安装包下载。微信数据库解密、聊天浏览、语音识别和导出都在使用者自己的 Windows 电脑上完成。</p>
+        <p><strong>不要分享运行后生成的 <code>.env</code> 或 <code>data</code> 文件夹。</strong>它们可能包含数据库密钥、联系人和聊天内容。</p>
+      </div>
+    </section>
+
+    <section class="section requirements">
+      <div class="section-heading compact">
+        <p class="eyebrow">运行要求</p>
+        <h2>安装前确认</h2>
+      </div>
+      <dl>
+        <div><dt>系统</dt><dd>64 位 Windows 10 或 Windows 11</dd></div>
+        <div><dt>内存</dt><dd>建议 8 GB 或更多</dd></div>
+        <div><dt>磁盘</dt><dd>至少预留 2 GB，导出内容另计</dd></div>
+        <div><dt>网络</dt><dd>下载需要网络，日常浏览与语音识别可离线</dd></div>
+      </dl>
+      <aside class="notice">
+        <strong>请仅处理本人账号或已获得明确授权的数据。</strong>
+        <span>本项目基于 WeTrace 修改，采用 CC BY-NC-SA 4.0，仅供个人备份、学习研究和其他合法的非商业用途。</span>
+      </aside>
+    </section>
+
+    <section class="download-band">
+      <div>
+        <h2>下载后，所有数据留在本机</h2>
+        <p>安装包已包含离线语音模型，不需要单独下载或填写 API Key。</p>
+      </div>
+      <a class="button primary" href="https://github.com/lastxuan4396/wetrace-enhanced/releases/latest/download/WeTrace-Enhanced-Windows-x64.zip">下载 Windows 版</a>
+    </section>
+  </main>
+
+  <footer>
+    <span>WeTrace 增强版</span>
+    <div>
+      <a href="https://github.com/afumu/wetrace">原始项目</a>
+      <a href="https://github.com/lastxuan4396/wetrace-enhanced">增强版源码</a>
+      <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">许可证</a>
+    </div>
+  </footer>
+</body>
+</html>

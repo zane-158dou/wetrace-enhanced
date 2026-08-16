@@ -4,6 +4,7 @@ import {
   MessageSquare, Search, Users, ImageIcon, MoreHorizontal,
   Shield, Settings, X, Clock,
   CalendarDays, Heart, Cloud, BrainCircuit, PlayCircle,
+  Wrench,
 } from "lucide-react"
 import { useNavigate } from "react-router-dom"
 import { useState, useRef, useEffect } from "react"
@@ -53,6 +54,7 @@ export function MobileNav() {
       label: '其他',
       items: [
         { key: 'contact-reminder', icon: Clock, label: '联系提醒', path: '/contact-reminder' },
+        { key: 'enhanced-tools', icon: Wrench, label: '增强工具', path: '/enhanced-tools' },
         { key: 'monitor', icon: Shield, label: '监控', path: '/monitor' },
         { key: 'settings', icon: Settings, label: '设置', path: '/settings' },
       ],

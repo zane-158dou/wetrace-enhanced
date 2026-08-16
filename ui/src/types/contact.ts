@@ -24,6 +24,7 @@ export interface Contact {
   signature?: string
   labelIds?: string[]
   labels?: string[]
+  isFriend?: boolean
   isStarred?: boolean
   starredAt?: number
   lastContactTime?: number

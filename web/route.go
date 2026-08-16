@@ -99,6 +99,9 @@ func (s *Service) setupRoutes() {
 		v1.GET("/export/forensic", s.api.ExportForensic)
 		v1.GET("/export/voices", s.api.ExportVoices)
 		v1.POST("/export/voices", s.api.ExportVoices)
+		v1.POST("/export/complete/start", s.api.StartVoiceCompleteExport)
+		v1.GET("/export/complete/:id", s.api.GetVoiceCompleteExport)
+		v1.GET("/export/complete/:id/download", s.api.DownloadVoiceCompleteExport)
 
 		// 搜索路由
 		searchGroup := v1.Group("/search")

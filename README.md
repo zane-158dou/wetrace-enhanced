@@ -1,5 +1,9 @@
 # Wetrace - 微信聊天记录取证与分析工具
 
+> **增强版说明**：此仓库在原始 WeTrace 基础上增加了联系人筛选与跳转、增强工具、完整聊天归档，以及基于 Qwen3-ASR 0.6B INT8 的本地离线语音转写。公开下载页位于 [GitHub Pages](https://lastxuan4396.github.io/wetrace-enhanced/)，Windows 安装包位于 [Releases](https://github.com/lastxuan4396/wetrace-enhanced/releases)。
+>
+> 所有聊天数据处理均在使用者自己的电脑上完成。请仅处理本人账号或已获得明确授权的数据，切勿提交或分享运行后生成的 `.env`、`data`、数据库密钥或聊天导出文件。本项目仅限非商业使用，并继续遵循 CC BY-NC-SA 4.0。
+
 Wetrace 是一款专为 PC 端微信设计的聊天记录取证、备份与可视化分析工具。它能够自动提取微信数据库密钥，解密并解析本地数据库，提供流畅的 Web 交互界面进行浏览、搜索、导出以及深度的聊天行为分析。
 
 ## 核心功能

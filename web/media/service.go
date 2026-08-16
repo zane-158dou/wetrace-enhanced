@@ -101,16 +101,17 @@ func (s *Service) runCacheTask(scope string, talker string) {
 		targetDirs = append(targetDirs, filepath.Join(baseAttachDir, talkerMd5))
 	} else {
 		// 全量模式，获取 attach 下所有子目录
-		entries, err := os.ReadDir(baseAttachDir)
-		if err != nil {
-			log.Error().Err(err).Msg("读取 attach 目录失败")
-			return
-		}
-		for _, entry := range entries {
-			if entry.IsDir() {
-				targetDirs = append(targetDirs, filepath.Join(baseAttachDir, entry.Name()))
+		if entries, err := os.ReadDir(baseAttachDir); err == nil {
+			for _, entry := range entries {
+				if entry.IsDir() {
+					targetDirs = append(targetDirs, filepath.Join(baseAttachDir, entry.Name()))
+				}
 			}
+		} else {
+			log.Warn().Err(err).Str("dir", baseAttachDir).Msg("读取 attach 目录失败，继续尝试新版缓存目录")
 		}
+
+		targetDirs = append(targetDirs, s.findMessageCacheDirs()...)
 	}
 
 	// 1. 扫描文件总数
@@ -147,6 +148,26 @@ func (s *Service) runCacheTask(scope string, talker string) {
 	}
 
 	wg.Wait()
+}
+
+func (s *Service) findMessageCacheDirs() []string {
+	var dirs []string
+	cacheRoot := filepath.Join(s.WechatDbSrcPath, "cache")
+	entries, err := os.ReadDir(cacheRoot)
+	if err != nil {
+		return dirs
+	}
+
+	for _, entry := range entries {
+		if !entry.IsDir() {
+			continue
+		}
+		messageDir := filepath.Join(cacheRoot, entry.Name(), "Message")
+		if info, err := os.Stat(messageDir); err == nil && info.IsDir() {
+			dirs = append(dirs, messageDir)
+		}
+	}
+	return dirs
 }
 
 // PreparedMedia 保存媒体文件的最终内容和内容类型。

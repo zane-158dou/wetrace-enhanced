@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"strings"
 
 	"github.com/afumu/wetrace/internal/model"
 	"github.com/afumu/wetrace/store/types"
@@ -34,12 +35,14 @@ func (r *Repository) GetContacts(ctx context.Context, q types.ContactQuery) ([]*
 func (r *Repository) queryV4Contacts(ctx context.Context, db *sql.DB, q types.ContactQuery) ([]*model.Contact, error) {
 	query := `SELECT username, local_type, alias, remark, nick_name, COALESCE(small_head_url,''), COALESCE(big_head_url,'') FROM contact`
 	var args []interface{}
+	where := []string{"delete_flag = 0", "local_type IN (1, 2)"}
 
 	if q.Keyword != "" {
-		query += ` WHERE username = ? OR alias = ? OR remark = ? OR nick_name = ?`
+		where = append(where, `(username = ? OR alias = ? OR remark = ? OR nick_name = ?)`)
 		args = append(args, q.Keyword, q.Keyword, q.Keyword, q.Keyword)
 	}
 
+	query += ` WHERE ` + strings.Join(where, ` AND `)
 	query += ` ORDER BY username`
 
 	if q.Limit > 0 {

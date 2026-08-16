@@ -3,6 +3,7 @@
 #
 # Binaries for programs and plugins
 *.exe~
+*.exe
 *.dll
 *.so
 *.dylib
@@ -35,6 +36,8 @@ cmd/
 
 # Added by goreleaser init:
 dist/
+.playwright-cli/
+ui/node_modules/
 .idea/
 bad_cache_list.txt
 ffmpeg/ffmpeg.exe

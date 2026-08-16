@@ -878,10 +878,20 @@ function TTSConfigSection() {
       <CardHeader>
         <CardTitle className="text-base flex items-center gap-2">
           <Mic className="w-4 h-4 text-primary" />
-          语音转文字 (Whisper)
+          语音转文字
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
+        {config?.provider === "local" ? (
+          <div className="rounded-lg border bg-muted/30 p-4">
+            <div className="text-sm font-medium">本地离线识别已就绪</div>
+            <p className="mt-1 text-xs leading-5 text-muted-foreground">
+              使用内置 Qwen3-ASR 0.6B INT8 模型，语音不会上传到网络，也不需要 API Key。完整归档时会自动识别缺失的语音文字并保留原始音频。
+            </p>
+            <div className="mt-3 text-xs text-muted-foreground">模型：{config.model}</div>
+          </div>
+        ) : (
+          <>
         <div className="flex items-center justify-between">
           <label className="text-sm font-medium leading-none">启用语音转文字</label>
           <Switch
@@ -945,6 +955,8 @@ function TTSConfigSection() {
             保存配置
           </Button>
         </div>
+          </>
+        )}
       </CardContent>
     </Card>
   )

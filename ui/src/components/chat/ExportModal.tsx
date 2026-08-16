@@ -1,12 +1,12 @@
 import { useState } from "react"
 import { createPortal } from "react-dom"
-import { X, Calendar, FileJson, FileText, Globe, FileSpreadsheet, FileType, Shield, Bot } from "lucide-react"
+import { X, Calendar, FileJson, FileText, Globe, FileSpreadsheet, FileType, Shield, Bot, AudioLines } from "lucide-react"
 import { Button } from "../ui/button"
 import { cn } from "@/lib/utils"
 import { Label } from "../ui/label"
 import { Input } from "../ui/input"
 
-type ExportFormat = 'html' | 'json' | 'txt' | 'csv' | 'xlsx' | 'docx' | 'forensic' | 'yaml'
+type ExportFormat = 'complete' | 'html' | 'json' | 'txt' | 'csv' | 'xlsx' | 'docx' | 'forensic' | 'yaml'
 
 interface ExportModalProps {
   isOpen: boolean
@@ -15,7 +15,7 @@ interface ExportModalProps {
 }
 
 export function ExportModal({ isOpen, onClose, onExport }: ExportModalProps) {
-  const [exportType, setExportType] = useState<ExportFormat>('html')
+  const [exportType, setExportType] = useState<ExportFormat>('complete')
   const [rangeType, setRangeType] = useState<'all' | 'custom'>('all')
   const [startDate, setStartDate] = useState('')
   const [endDate, setEndDate] = useState('')
@@ -32,6 +32,7 @@ export function ExportModal({ isOpen, onClose, onExport }: ExportModalProps) {
   }
 
   const exportOptions = [
+    { id: 'complete' as const, label: '完整归档（含语音转写）', icon: AudioLines, desc: '离线识别语音，同时保留原始音频、图片和视频' },
     { id: 'html' as const, label: '网页导出', icon: Globe, desc: '包含图片、视频的可视化网页' },
     { id: 'txt' as const, label: '纯文本', icon: FileText, desc: '仅包含文字内容，易于阅读' },
     { id: 'csv' as const, label: 'CSV 表格', icon: FileSpreadsheet, desc: '逗号分隔，可用Excel打开' },

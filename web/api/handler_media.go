@@ -197,11 +197,12 @@ func (a *API) GetImageList(c *gin.Context) {
 		allItems = append(allItems, item)
 	}
 
-	// 当数据库查询结果为空时，扫描本地缓存目录获取图片列表
-	if len(allItems) == 0 {
-		cacheItems := a.scanCacheImages(q.Talker)
-		allItems = append(allItems, cacheItems...)
-	}
+	// 补充扫描本地缓存与微信 4.x cache/YYYY-MM/Message 目录。
+	// 即使数据库已有少量图片记录，也要合并源缓存，避免只显示迁移/旧路径中的一小部分。
+	cacheItems := a.scanCacheImages(q.Talker)
+	allItems = append(allItems, cacheItems...)
+	sourceCacheItems := a.scanWechatMessageCacheImages(q.Talker)
+	allItems = append(allItems, sourceCacheItems...)
 
 	total := len(allItems)
 
@@ -274,6 +275,52 @@ func (a *API) scanCacheImages(talker string) []*imageListItem {
 	}
 
 	log.Info().Int("count", len(items)).Msg("从缓存目录扫描到图片")
+	return items
+}
+
+// scanWechatMessageCacheImages 扫描微信 4.x cache/YYYY-MM/Message 目录。
+// 部分微信 4.x 版本不再使用 msg/attach，因此图片画廊需要这个回退路径。
+func (a *API) scanWechatMessageCacheImages(talker string) []*imageListItem {
+	cacheRoot := filepath.Join(a.Media.WechatDbSrcPath, "cache")
+	entries, err := os.ReadDir(cacheRoot)
+	if err != nil {
+		log.Debug().Err(err).Str("dir", cacheRoot).Msg("微信 cache 目录不存在，跳过扫描")
+		return nil
+	}
+
+	hashNames := a.buildSessionHashMap()
+	var scanDirs []string
+	for _, entry := range entries {
+		if !entry.IsDir() {
+			continue
+		}
+		messageDir := filepath.Join(cacheRoot, entry.Name(), "Message")
+		if info, err := os.Stat(messageDir); err == nil && info.IsDir() {
+			scanDirs = append(scanDirs, messageDir)
+		}
+	}
+
+	var items []*imageListItem
+	for _, dir := range scanDirs {
+		_ = filepath.Walk(dir, func(path string, info os.FileInfo, err error) error {
+			if err != nil || info.IsDir() {
+				return nil
+			}
+			ext := strings.ToLower(filepath.Ext(path))
+			if !cacheImageExtensions[ext] {
+				return nil
+			}
+			item := a.buildWechatCacheImageItem(path, info, hashNames)
+			if item != nil {
+				if talker == "" || strings.Contains(item.Talker, talker) {
+					items = append(items, item)
+				}
+			}
+			return nil
+		})
+	}
+
+	log.Info().Int("count", len(items)).Msg("从微信 Message 缓存目录扫描到图片")
 	return items
 }
 
@@ -382,6 +429,77 @@ func (a *API) buildCacheImageItem(path, cacheBaseDir string, info os.FileInfo) *
 	}
 }
 
+type sessionHashInfo struct {
+	UserName string
+	NickName string
+}
+
+func (a *API) buildSessionHashMap() map[string]sessionHashInfo {
+	sessions, err := a.Store.GetSessions(context.Background(), types.SessionQuery{Limit: 100000})
+	if err != nil {
+		log.Warn().Err(err).Msg("构建图片缓存会话映射失败")
+		return nil
+	}
+
+	result := make(map[string]sessionHashInfo, len(sessions))
+	for _, session := range sessions {
+		if session.UserName == "" {
+			continue
+		}
+		hash := fmt.Sprintf("%x", md5Sum([]byte(session.UserName)))
+		name := session.NickName
+		if name == "" {
+			name = session.UserName
+		}
+		result[hash] = sessionHashInfo{UserName: session.UserName, NickName: name}
+	}
+	return result
+}
+
+func (a *API) buildWechatCacheImageItem(path string, info os.FileInfo, hashNames map[string]sessionHashInfo) *imageListItem {
+	fileName := info.Name()
+	if strings.HasSuffix(strings.ToLower(fileName), "_t.dat") {
+		return nil
+	}
+
+	relPath, err := filepath.Rel(a.Media.WechatDbSrcPath, path)
+	if err != nil {
+		return nil
+	}
+	relSlash := filepath.ToSlash(relPath)
+	baseName := strings.TrimSuffix(fileName, filepath.Ext(fileName))
+
+	parts := strings.Split(relSlash, "/")
+	talker := ""
+	if len(parts) >= 4 {
+		talker = parts[3]
+	}
+	talkerName := talker
+	if mapped, ok := hashNames[talker]; ok {
+		talker = mapped.UserName
+		talkerName = mapped.NickName
+	}
+
+	thumbnailURL := fmt.Sprintf("/api/v1/media/image/%s?thumb=1&path=%s",
+		url.PathEscape(baseName),
+		url.QueryEscape(relSlash),
+	)
+	fullURL := fmt.Sprintf("/api/v1/media/image/%s?path=%s",
+		url.PathEscape(baseName),
+		url.QueryEscape(relSlash),
+	)
+
+	return &imageListItem{
+		Key:          baseName,
+		Talker:       talker,
+		TalkerName:   talkerName,
+		Time:         info.ModTime().Format(time.RFC3339),
+		ThumbnailURL: thumbnailURL,
+		FullURL:      fullURL,
+		Seq:          info.ModTime().UnixNano(),
+	}
+}
+
 // md5Sum 计算字节数组的 MD5 哈希值。
 func md5Sum(data []byte) [16]byte {
 	return md5.Sum(data)
@@ -420,7 +538,7 @@ func (a *API) TranscribeVoice(c *gin.Context) {
 		return
 	}
 
-	// 调用 Whisper API 转文字
+	// 调用当前配置的本地或 API 识别器转文字
 	text, err := a.TTS.Transcribe(prepared.Content, "voice.mp3")
 	if err != nil {
 		log.Error().Err(err).Str("id", req.ID).Msg("语音转文字失败")
@@ -434,7 +552,11 @@ func (a *API) TranscribeVoice(c *gin.Context) {
 			VoiceCache() *transcribe.Cache
 		}); ok {
 			if cache := holder.VoiceCache(); cache != nil {
-				if putErr := cache.Put(req.ID, text, "local"); putErr != nil {
+				engine := "api"
+				if a.TTS.IsLocal() {
+					engine = "qwen3-asr"
+				}
+				if putErr := cache.Put(req.ID, text, engine); putErr != nil {
 					log.Warn().Err(putErr).Str("id", req.ID).Msg("写入语音转写缓存失败")
 				}
 			}
@@ -613,11 +735,11 @@ func sanitizeFileName(name string) string {
 
 // BatchTranscribeRequest 批量转写请求体
 type BatchTranscribeRequest struct {
-	Talker      string `json:"talker"`                 // 必填：会话对象 wxid / chatroom
-	SkipWeChat  bool   `json:"skipWechat,omitempty"`   // true = 跳过微信已转写的（默认跳过）
-	SkipCached  bool   `json:"skipCached,omitempty"`   // true = 跳过本地缓存已有的（默认跳过）
-	Concurrency int    `json:"concurrency,omitempty"`  // 并发数，默认 1
-	Limit       int    `json:"limit,omitempty"`        // 最多处理多少条，0 = 无限
+	Talker      string `json:"talker"`                // 必填：会话对象 wxid / chatroom
+	SkipWeChat  bool   `json:"skipWechat,omitempty"`  // true = 跳过微信已转写的（默认跳过）
+	SkipCached  bool   `json:"skipCached,omitempty"`  // true = 跳过本地缓存已有的（默认跳过）
+	Concurrency int    `json:"concurrency,omitempty"` // 并发数，默认 1
+	Limit       int    `json:"limit,omitempty"`       // 最多处理多少条，0 = 无限
 }
 
 // BatchTranscribeResponse 批量转写响应

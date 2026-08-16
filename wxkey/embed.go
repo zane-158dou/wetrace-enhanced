@@ -1,16 +1,19 @@
 package wxkey
 
 import (
-	_ "embed"
+	"fmt"
 	"os"
 	"path/filepath"
 )
 
-//go:embed wx_key.dll
 var WxKeyDll []byte
 
 // GetDllPath returns the path to the DLL, extracting it to a temp file if necessary.
 func GetDllPath() (string, error) {
+	if len(WxKeyDll) == 0 {
+		return "", fmt.Errorf("wx_key.dll is not embedded in this patched build")
+	}
+
 	tempDir := os.TempDir()
 	dllPath := filepath.Join(tempDir, "wetrace_wx_key.dll")
 

@@ -29,7 +29,7 @@ type ContactV4 struct {
 	Alias        string `json:"alias"`
 	Remark       string `json:"remark"`
 	NickName     string `json:"nick_name"`
-	LocalType    int    `json:"local_type"` // 2 群聊; 3 群聊成员(非好友); 5,6 企业微信;
+	LocalType    int    `json:"local_type"` // 0 缓存联系人; 1 好友; 2 群聊; 3 群聊成员(非好友); 5,6 企业微信;
 	SmallHeadURL string `json:"small_head_url"`
 	BigHeadURL   string `json:"big_head_url"`
 }
@@ -40,7 +40,7 @@ func (c *ContactV4) Wrap() *Contact {
 		Alias:           c.Alias,
 		Remark:          c.Remark,
 		NickName:        c.NickName,
-		IsFriend:        c.LocalType != 3,
+		IsFriend:        c.LocalType == 1 || c.LocalType == 2,
 		SmallHeadImgUrl: c.SmallHeadURL,
 		BigHeadImgUrl:   c.BigHeadURL,
 	}

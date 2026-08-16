@@ -12,6 +12,7 @@ import { createPortal } from "react-dom"
 import { useState, useMemo, useRef, useCallback } from "react"
 import { useSessions } from "@/hooks/useSession"
 import { useMessages } from "@/hooks/useChatLog"
+import { useNavigate } from "react-router-dom"
 import { AnalysisPanel } from "@/components/analysis/AnalysisPanel"
 import { ExportModal } from "@/components/chat/ExportModal"
 import { AISummaryModal } from "@/components/ai/AISummaryModal"
@@ -20,6 +21,7 @@ import { SessionGalleryModal } from "@/components/chat/SessionGalleryModal"
 
 export default function Chat() {
   const isMobile = useAppStore((state) => state.isMobile)
+  const navigate = useNavigate()
   const { activeTalker, setActiveTalker } = useChat()
   const [isSyncing, setIsSyncing] = useState(false)
   const [showAnalysis, setShowAnalysis] = useState(false)
@@ -32,6 +34,16 @@ export default function Chat() {
   const [showAISimulate, setShowAISimulate] = useState(false)
   const [showSessionGallery, setShowSessionGallery] = useState(false)
   const [showMoreMenu, setShowMoreMenu] = useState(false)
+  const [voiceExport, setVoiceExport] = useState<{
+    active: boolean
+    total: number
+    current: number
+    existing: number
+    transcribed: number
+    failed: number
+    progress: number
+    status: string
+  }>({ active: false, total: 0, current: 0, existing: 0, transcribed: 0, failed: 0, progress: 0, status: "" })
   const moreButtonRef = useRef<HTMLButtonElement>(null)
   const [menuPos, setMenuPos] = useState({ top: 0, right: 0 })
 
@@ -129,6 +141,11 @@ export default function Chat() {
       timeRangeParam = `&time_range=${range.start}~${range.end}`
     }
 
+    if (type === 'complete') {
+      void handleCompleteExport(range)
+      return
+    }
+
     if (type === 'json') {
       const url = `/api/v1/messages?talker_id=${activeTalker}&limit=1000000${timeRangeParam}`
       const a = document.createElement('a')
@@ -145,6 +162,75 @@ export default function Chat() {
       const formatParam = type !== 'html' ? `&format=${type}` : ''
       const url = `/api/v1/export/chat?talker=${activeTalker}&name=${encodeURIComponent(displayName)}${formatParam}${timeRangeParam}`
       window.open(url, '_blank')
+    }
+  }
+
+  const handleCompleteExport = async (range: { type: 'all' | 'custom', start?: string, end?: string }) => {
+    if (!activeTalker) return
+    const timeRange = range.type === 'custom' && range.start && range.end
+      ? `${range.start}~${range.end}`
+      : undefined
+    setVoiceExport({
+      active: true,
+      total: 0,
+      current: 0,
+      existing: 0,
+      transcribed: 0,
+      failed: 0,
+      progress: 1,
+      status: "正在创建完整归档任务...",
+    })
+    const loadingToast = toast.loading("正在扫描语音消息...")
+    try {
+      let job = await mediaApi.startCompleteExport({
+        talker: activeTalker,
+        name: displayName,
+        timeRange,
+      })
+      while (job.status === 'running') {
+        setVoiceExport({
+          active: true,
+          total: job.totalVoices,
+          current: job.current,
+          existing: job.existingText,
+          transcribed: job.transcribed,
+          failed: job.failed,
+          progress: job.progress,
+          status: job.message,
+        })
+        await new Promise(resolve => window.setTimeout(resolve, 900))
+        job = await mediaApi.getCompleteExport(job.id)
+      }
+      if (job.status === 'failed') {
+        throw new Error(job.error || job.message || '完整导出失败')
+      }
+      setVoiceExport({
+        active: true,
+        total: job.totalVoices,
+        current: job.current,
+        existing: job.existingText,
+        transcribed: job.transcribed,
+        failed: job.failed,
+        progress: 100,
+        status: job.message,
+      })
+      const a = document.createElement('a')
+      a.href = mediaApi.getCompleteExportDownloadUrl(job.id)
+      a.style.display = 'none'
+      document.body.appendChild(a)
+      a.click()
+      document.body.removeChild(a)
+      toast.success("完整聊天记录已生成", { id: loadingToast })
+      window.setTimeout(() => {
+        setVoiceExport({ active: false, total: 0, current: 0, existing: 0, transcribed: 0, failed: 0, progress: 0, status: "" })
+      }, 2600)
+    } catch (error: any) {
+      console.error("Complete export failed:", error)
+      setVoiceExport(current => ({ ...current, progress: 100, status: `导出失败：${error.message || '未知错误'}` }))
+      toast.error(`完整导出失败：${error.message || '未知错误'}`, { id: loadingToast })
+      window.setTimeout(() => {
+        setVoiceExport({ active: false, total: 0, current: 0, existing: 0, transcribed: 0, failed: 0, progress: 0, status: "" })
+      }, 4000)
     }
   }
   
@@ -189,6 +275,28 @@ export default function Chat() {
                 >
                   <BrainCircuit className="w-4 h-4" />
                   <span className="text-xs font-bold">AI 总结</span>
+                </Button>
+
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="gap-2 text-primary hover:bg-primary/10"
+                  onClick={() => navigate(`/enhanced-tools?talker=${encodeURIComponent(activeTalker)}`)}
+                  title="打开当前会话增强工具"
+                >
+                  <Sparkles className="w-4 h-4" />
+                  <span className="text-xs font-bold">增强</span>
+                </Button>
+
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="gap-2 text-muted-foreground hover:text-primary"
+                  onClick={() => setShowSessionGallery(true)}
+                  title="查看当前会话图片"
+                >
+                  <Images className="w-4 h-4" />
+                  <span className="text-xs">图片</span>
                 </Button>
 
                 <Button
@@ -270,11 +378,45 @@ export default function Chat() {
                             }
 
                             const loadingToast = toast.loading(`正在准备导出 ${voiceIds.length} 条语音...`)
+                            setVoiceExport({
+                              active: true,
+                              total: voiceIds.length,
+                              current: 0,
+                              existing: 0,
+                              transcribed: 0,
+                              failed: 0,
+                              progress: 8,
+                              status: "正在读取语音索引...",
+                            })
+                            let currentProgress = 8
+                            const progressTimer = window.setInterval(() => {
+                              currentProgress = Math.min(88, currentProgress + Math.max(1, Math.round((90 - currentProgress) * 0.08)))
+                              setVoiceExport((current) => ({
+                                ...current,
+                                progress: currentProgress,
+                                status: currentProgress < 35
+                                  ? "正在准备语音文件..."
+                                  : currentProgress < 70
+                                    ? "正在打包 ZIP..."
+                                    : "正在等待浏览器下载...",
+                              }))
+                            }, 700)
                             try {
                               const blob = await mediaApi.exportVoices({
                                 talker: activeTalker,
                                 name: displayName,
                                 ids: voiceIds
+                              })
+                              window.clearInterval(progressTimer)
+                              setVoiceExport({
+                                active: true,
+                                total: voiceIds.length,
+                                current: voiceIds.length,
+                                existing: 0,
+                                transcribed: 0,
+                                failed: 0,
+                                progress: 96,
+                                status: "ZIP 已生成，正在触发下载...",
                               })
                               
                               const url = window.URL.createObjectURL(blob)
@@ -286,9 +428,36 @@ export default function Chat() {
                               window.URL.revokeObjectURL(url)
                               document.body.removeChild(a)
                               
+                              setVoiceExport({
+                                active: true,
+                                total: voiceIds.length,
+                                current: voiceIds.length,
+                                existing: 0,
+                                transcribed: 0,
+                                failed: 0,
+                                progress: 100,
+                                status: "导出完成",
+                              })
+                              window.setTimeout(() => {
+                                setVoiceExport({ active: false, total: 0, current: 0, existing: 0, transcribed: 0, failed: 0, progress: 0, status: "" })
+                              }, 1600)
                               toast.success("语音导出成功", { id: loadingToast })
                             } catch (err: any) {
+                              window.clearInterval(progressTimer)
                               console.error("Export voices failed:", err)
+                              setVoiceExport({
+                                active: true,
+                                total: voiceIds.length,
+                                current: 0,
+                                existing: 0,
+                                transcribed: 0,
+                                failed: voiceIds.length,
+                                progress: 100,
+                                status: "导出失败",
+                              })
+                              window.setTimeout(() => {
+                                setVoiceExport({ active: false, total: 0, current: 0, existing: 0, transcribed: 0, failed: 0, progress: 0, status: "" })
+                              }, 2200)
                               toast.error(`导出失败: ${err.message}`, { id: loadingToast })
                             }
                           }}
@@ -390,6 +559,34 @@ export default function Chat() {
           isOpen={showSessionGallery}
           onClose={() => setShowSessionGallery(false)}
         />
+      )}
+
+      {voiceExport.active && (
+        <div className="fixed left-1/2 top-6 z-[220] w-[360px] max-w-[calc(100vw-32px)] -translate-x-1/2 rounded-xl border bg-background p-4 shadow-2xl">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <div className="text-sm font-semibold">聊天记录完整导出</div>
+              <div className="text-xs text-muted-foreground mt-0.5">
+                {voiceExport.status}
+              </div>
+            </div>
+            <div className="text-sm font-semibold tabular-nums">{voiceExport.progress}%</div>
+          </div>
+          <div className="mt-3 h-2 overflow-hidden rounded-full bg-muted">
+            <div
+              className="h-full rounded-full bg-primary transition-all duration-500"
+              style={{ width: `${voiceExport.progress}%` }}
+            />
+          </div>
+          {voiceExport.total > 0 && (
+            <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted-foreground tabular-nums">
+              <span>进度 {voiceExport.current}/{voiceExport.total}</span>
+              {voiceExport.existing > 0 && <span>已有文字 {voiceExport.existing}</span>}
+              {voiceExport.transcribed > 0 && <span>新识别 {voiceExport.transcribed}</span>}
+              {voiceExport.failed > 0 && <span className="text-destructive">未识别 {voiceExport.failed}</span>}
+            </div>
+          )}
+        </div>
       )}
     </div>
   )

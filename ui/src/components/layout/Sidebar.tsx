@@ -4,6 +4,7 @@ import {
   MessageSquare, RefreshCw, Moon, Sun, Monitor, Search, Key,
   ImageIcon, BarChart3, Sparkles, Users, Settings, Shield,
   ChevronDown, CalendarDays, Heart, Cloud, BrainCircuit, PlayCircle, Clock,
+  Wrench,
 } from "lucide-react"
 import { useNavigate, useLocation } from "react-router-dom"
 import { useState, useEffect } from "react"
@@ -88,6 +89,7 @@ export function Sidebar() {
       ],
     },
     { key: 'search', icon: Search, label: '搜索', path: '/search' },
+    { key: 'enhanced-tools', icon: Wrench, label: '增强工具', path: '/enhanced-tools' },
     { key: 'monitor', icon: Shield, label: '监控', path: '/monitor' },
   ]
 

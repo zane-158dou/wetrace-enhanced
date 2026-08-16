@@ -556,12 +556,23 @@ func (a *API) GetTTSConfig(c *gin.Context) {
 		masked = maskAPIKey(key)
 	}
 
+	enabled := viper.GetBool("TTS_ENABLED")
+	provider := viper.GetString("TTS_PROVIDER")
+	baseURL := viper.GetString("TTS_BASE_URL")
+	model := viper.GetString("TTS_MODEL")
+	if a.TTS != nil && a.TTS.IsLocal() {
+		enabled = true
+		provider = "local"
+		baseURL = ""
+		model = "Qwen3-ASR 0.6B INT8"
+	}
+
 	transport.SendSuccess(c, gin.H{
-		"enabled":        viper.GetBool("TTS_ENABLED"),
-		"provider":       viper.GetString("TTS_PROVIDER"),
-		"base_url":       viper.GetString("TTS_BASE_URL"),
+		"enabled":        enabled,
+		"provider":       provider,
+		"base_url":       baseURL,
 		"api_key_masked": masked,
-		"model":          viper.GetString("TTS_MODEL"),
+		"model":          model,
 	})
 }
 

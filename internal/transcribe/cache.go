@@ -4,7 +4,7 @@
 //   - 独立于微信原始 DB，存放在 <workDir>/wetrace.db
 //   - 表：voice_transcribe_cache(msg_id PK, text, engine, created_at)
 //   - msg_id 使用与 Contents["voice"] 同源的字符串（V4: server_id 的十进制字符串）
-//   - engine 字段区分来源，目前只会写 "local"；"wechat" 由 packed_info_data 原生提供，不入此表
+//   - engine 字段区分来源；"wechat" 由 packed_info_data 原生提供，不入此表
 package transcribe
 
 import (

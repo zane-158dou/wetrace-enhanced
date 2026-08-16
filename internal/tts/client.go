@@ -15,6 +15,7 @@ type Client struct {
 	APIKey  string
 	BaseURL string
 	Model   string
+	Local   *LocalConfig
 }
 
 // NewClient 创建 TTS 客户端
@@ -29,8 +30,30 @@ func NewClient(apiKey, baseURL, model string) *Client {
 	}
 }
 
+// NewLocalClient creates a fully offline Qwen3-ASR client. root may be empty;
+// in that case the runtime is discovered beside the executable or working dir.
+func NewLocalClient(root string) (*Client, error) {
+	config, err := DiscoverLocalConfig(root)
+	if err != nil {
+		return nil, err
+	}
+	return &Client{Model: "qwen3-asr-0.6b-int8", Local: config}, nil
+}
+
+func (c *Client) IsLocal() bool {
+	return c != nil && c.Local != nil
+}
+
 // Transcribe 将音频文件转为文字
 func (c *Client) Transcribe(audioData []byte, filename string) (string, error) {
+	if c.Local != nil {
+		results := c.TranscribeBatch([]AudioInput{{ID: "single", Data: audioData, Filename: filename}})
+		if len(results) != 1 {
+			return "", fmt.Errorf("offline recognizer returned no result")
+		}
+		return results[0].Text, results[0].Err
+	}
+
 	var buf bytes.Buffer
 	writer := multipart.NewWriter(&buf)
 

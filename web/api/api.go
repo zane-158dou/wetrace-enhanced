@@ -36,6 +36,8 @@ type API struct {
 	MonitorChecker  *monitor.Checker
 	TTS             *tts.Client
 	mu              sync.Mutex
+	voiceExportMu   sync.RWMutex
+	voiceExportJobs map[string]*VoiceCompleteExportJob
 }
 
 type Config struct {
@@ -68,12 +70,13 @@ func NewAPI(s store.Store, m *media.Service, conf *Config, staticFS fs.FS) *API 
 	}
 
 	a := &API{
-		Store:    s,
-		Media:    m,
-		Export:   exportSvc,
-		Conf:     conf,
-		AI:       aiClient,
-		Password: NewPasswordManager(),
+		Store:           s,
+		Media:           m,
+		Export:          exportSvc,
+		Conf:            conf,
+		AI:              aiClient,
+		Password:        NewPasswordManager(),
+		voiceExportJobs: make(map[string]*VoiceCompleteExportJob),
 	}
 
 	// Initialize AI prompts JSON file path
@@ -135,8 +138,14 @@ func NewAPI(s store.Store, m *media.Service, conf *Config, staticFS fs.FS) *API 
 		a.MonitorChecker.Start()
 	}
 
-	// Initialize TTS client from viper config
-	if viper.GetBool("TTS_ENABLED") {
+	// Prefer the bundled offline Qwen3-ASR runtime. It keeps private voice data
+	// on this computer and requires no API key.
+	if localClient, err := tts.NewLocalClient(""); err == nil {
+		a.TTS = localClient
+	}
+
+	// An explicitly enabled API provider remains available as an override.
+	if viper.GetBool("TTS_ENABLED") && viper.GetString("TTS_PROVIDER") == "api" {
 		ttsKey := viper.GetString("TTS_API_KEY")
 		ttsURL := viper.GetString("TTS_BASE_URL")
 		ttsModel := viper.GetString("TTS_MODEL")
