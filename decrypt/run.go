@@ -30,9 +30,6 @@ func RunTask(srcDir, keyStr string) (int, string, error) {
 		return 0, "", fmt.Errorf("指定的微信存储路径不是一个目录: %s", srcDir)
 	}
 
-	// 自动拼接 db_storage 目录进行扫描
-	actualSrcDir := filepath.Join(srcDir, "db_storage")
-
 	key, err := DecodeHexKey(keyStr)
 	if err != nil {
 		return 0, "", fmt.Errorf("invalid key: %v", err)
@@ -43,42 +40,10 @@ func RunTask(srcDir, keyStr string) (int, string, error) {
 		return 0, "", fmt.Errorf("create output dir failed: %v", err)
 	}
 
-	var dbFiles []string
-	err = filepath.Walk(actualSrcDir, func(path string, info os.FileInfo, err error) error {
-		if err != nil {
-			// 如果 db_storage 不存在，尝试直接扫描 srcDir
-			if os.IsNotExist(err) && path == actualSrcDir {
-				return nil
-			}
-			return err
-		}
-		if !info.IsDir() && strings.HasSuffix(strings.ToLower(info.Name()), ".db") {
-			if strings.Contains(strings.ToLower(info.Name()), "fts") {
-				return nil
-			}
-			dbFiles = append(dbFiles, path)
-		}
-		return nil
-	})
-
-	// 如果在 db_storage 没找到，尝试回退到原始目录扫描
-	if len(dbFiles) == 0 {
-		_ = filepath.Walk(srcDir, func(path string, info os.FileInfo, err error) error {
-			if err == nil && !info.IsDir() && strings.HasSuffix(strings.ToLower(info.Name()), ".db") {
-				if !strings.Contains(strings.ToLower(info.Name()), "fts") {
-					dbFiles = append(dbFiles, path)
-				}
-			}
-			return nil
-		})
-	}
-
-	if len(dbFiles) == 0 {
-		return 0, "", fmt.Errorf("在指定目录及其子目录下未找到任何微信数据库文件(.db)，请检查路径是否正确")
-	}
-
+	// Only the account's db_storage (or a legacy top-level layout) is scanned; see collectDBFiles.
+	actualSrcDir, dbFiles, err := collectDBFiles(srcDir)
 	if err != nil {
-		return 0, "", fmt.Errorf("扫描目录失败: %v", err)
+		return 0, "", err
 	}
 
 	var wg sync.WaitGroup
